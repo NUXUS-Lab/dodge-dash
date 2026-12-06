@@ -2051,7 +2051,7 @@ const App = {
     }
     const runs = Store.get('stat.runs', 0), mins = Math.round(Store.get('stat.time', 0) / 60);
     text(L('Gespielt: ', 'Played: ') + runs + L(' Runden', ' rounds') + '   ·   ' + mins + ' min' + (this.touch ? '' : '   ·   ' + (this.ownFs() ? L('M = Sound   F = Vollbild', 'M = sound   F = fullscreen') : L('M = Sound   P = Pause', 'M = sound   P = pause'))), 13, 0, 'rgb(85,90,104)', VW / 2, VH - 26, 1);
-    if (Board.remote && Platform.name !== 'crazygames') {
+    if (Board.remote) {
       const ps = L('Datenschutz', 'Privacy'), pw = textW(ps, 13, 1), hov = this.anim('priv', this.inRect(this.mv, { x: VW - 40 - pw, y: VH - 42, w: pw + 16, h: 32 }), 16);
       text(ps, 13, 1, rgba([110 + 80 * hov, 116 + 80 * hov, 132 + 80 * hov]), VW - 32, VH - 26, 2);
       this.hot(VW - 40 - pw, VH - 42, pw + 16, 32, () => { try { window.open(PRIVACY_URL, '_blank', 'noopener'); } catch (e) { } });
