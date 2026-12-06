@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dodge Dash</title>
+<link rel="icon" href="dodgedash.ico">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0d11; }
+  body { user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas { display: block; outline: none; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+           background: rgba(8, 9, 12, 0.55); backdrop-filter: blur(3px); z-index: 10;
+           font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  #modal.show { display: flex; animation: fade .25s ease-out; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { transform: scale(.92); } to { transform: scale(1); } }
+  #modal .card { width: min(420px, 90vw); background: #16181e; border: 1px solid rgba(255,255,255,.07);
+                 border-radius: 20px; padding: 26px 26px 22px; color: #e8eaf0; box-shadow: 0 30px 80px rgba(0,0,0,.5);
+                 animation: pop .3s cubic-bezier(.2,1.4,.4,1); }
+  #mBadge { display: inline-block; padding: 5px 14px; border-radius: 99px; font-weight: 700; font-size: 13px; color: #fff; }
+  #mScore { font-size: 44px; font-weight: 700; margin: 10px 0 2px; }
+  #mSub { color: #7c8292; font-size: 14px; margin: 0 0 18px; }
+  #modal label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #7c8292;
+                 letter-spacing: .04em; margin: 12px 0 6px; }
+  #modal input { width: 100%; box-sizing: border-box; background: #1f222a; border: 1px solid #2c303b; color: #fff;
+                 border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 15px; outline: none; transition: border-color .15s; }
+  #modal input:focus { border-color: var(--ac, #4f8cff); }
+  #mErr { color: #ff5a5f; font-size: 13px; min-height: 18px; margin: 8px 0 0; }
+  #modal .row { display: flex; gap: 10px; margin-top: 12px; }
+  #modal button { flex: 1; border: 0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
+                  transition: filter .15s, transform .1s; }
+  #modal button:hover { filter: brightness(1.12); }
+  #modal button:active { transform: scale(.97); }
+  #mOk { background: var(--ac, #4f8cff); color: #fff; }
+  #mSkip { background: #262a33; color: #c9ccd4; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="modal">
+  <div class="card">
+    <span id="mBadge"></span>
+    <div id="mScore"></div>
+    <p id="mSub"></p>
+    <label for="mName"><span id="mNameL"></span><span id="mNameC"></span></label>
+    <input id="mName" maxlength="16" autocomplete="off" spellcheck="false">
+    <label for="mMsg"><span id="mMsgL"></span><span id="mMsgC"></span></label>
+    <input id="mMsg" maxlength="40" autocomplete="off" spellcheck="false">
+    <p id="mErr"></p>
+    <div class="row"><button id="mSkip"></button><button id="mOk"></button></div>
+  </div>
+</div>
+
+<!-- Plattform: "none", "crazygames" oder "poki" (wird von release.bat automatisch gesetzt) -->
+<script>window.MD_PLATFORM = "poki";</script>
+<script src="dodgedash.js"></script>
+</body>
+</html>
