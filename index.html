@@ -18,22 +18,40 @@
   #modal .card { width: min(420px, 90vw); background: #16181e; border: 1px solid rgba(255,255,255,.07);
                  border-radius: 20px; padding: 26px 26px 22px; color: #e8eaf0; box-shadow: 0 30px 80px rgba(0,0,0,.5);
                  animation: pop .3s cubic-bezier(.2,1.4,.4,1); }
+  #modal .top { display: flex; flex-direction: column; align-items: flex-start; }
   #mBadge { display: inline-block; padding: 5px 14px; border-radius: 99px; font-weight: 700; font-size: 13px; color: #fff; }
   #mScore { font-size: 44px; font-weight: 700; margin: 10px 0 2px; }
-  #mSub { color: #7c8292; font-size: 14px; margin: 0 0 18px; }
-  #modal label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #7c8292;
+  #mSub { color: #7c8292; font-size: 14px; margin: 0 0 14px; }
+  #modal label { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; color: #7c8292;
                  letter-spacing: .04em; margin: 12px 0 6px; }
-  #modal input { width: 100%; box-sizing: border-box; background: #1f222a; border: 1px solid #2c303b; color: #fff;
-                 border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 15px; outline: none; transition: border-color .15s; }
-  #modal input:focus { border-color: var(--ac, #4f8cff); }
-  #mErr { color: #ff5a5f; font-size: 13px; min-height: 18px; margin: 8px 0 0; }
-  #modal .row { display: flex; gap: 10px; margin-top: 12px; }
+  #mPrev { color: var(--ac, #4f8cff); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #modal select { width: 100%; min-width: 0; box-sizing: border-box; background: #1f222a; border: 1px solid #2c303b; color: #fff;
+                  border-radius: 10px; padding: 10px 8px; font: inherit; font-size: 15px; outline: none; cursor: pointer; }
+  #modal select:focus { border-color: var(--ac, #4f8cff); }
+  #modal .names { display: grid; grid-template-columns: 1fr 1fr 64px 46px; gap: 8px; }
+  #mNote { color: #7c8292; font-size: 12px; margin: 12px 0 0; }
+  #modal .row { display: flex; gap: 10px; margin-top: 14px; }
   #modal button { flex: 1; border: 0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
                   transition: filter .15s, transform .1s; }
   #modal button:hover { filter: brightness(1.12); }
   #modal button:active { transform: scale(.97); }
+  #mDice { background: #262a33; padding: 0; font-size: 20px; }
   #mOk { background: var(--ac, #4f8cff); color: #fff; }
   #mSkip { background: #262a33; color: #c9ccd4; }
+  /* Handy quer / kleine Fenster: alles kompakter */
+  @media (max-height: 560px), (max-width: 520px) {
+    #modal .card { width: min(560px, 94vw); padding: 12px 16px 12px; border-radius: 14px; max-height: 96vh; overflow-y: auto; box-sizing: border-box; }
+    #modal .top { flex-direction: row; align-items: center; gap: 12px; }
+    #mBadge { font-size: 11px; padding: 4px 10px; }
+    #mScore { font-size: 24px; margin: 0; }
+    #mSub { font-size: 12px; margin: 4px 0 2px; }
+    #modal label { margin: 6px 0 4px; font-size: 11px; }
+    #modal select { padding: 6px; font-size: 14px; border-radius: 8px; }
+    #modal .names { grid-template-columns: 1fr 1fr 56px 40px; gap: 6px; }
+    #mNote { font-size: 11px; margin: 6px 0 0; }
+    #modal .row { margin-top: 8px; }
+    #modal button { padding: 8px; font-size: 14px; border-radius: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -41,14 +59,13 @@
 
 <div id="modal">
   <div class="card">
-    <span id="mBadge"></span>
-    <div id="mScore"></div>
+    <div class="top"><span id="mBadge"></span><div id="mScore"></div></div>
     <p id="mSub"></p>
-    <label for="mName"><span id="mNameL"></span><span id="mNameC"></span></label>
-    <input id="mName" maxlength="16" autocomplete="off" spellcheck="false">
-    <label for="mMsg"><span id="mMsgL"></span><span id="mMsgC"></span></label>
-    <input id="mMsg" maxlength="40" autocomplete="off" spellcheck="false">
-    <p id="mErr"></p>
+    <label for="mA"><span id="mNameL"></span><span id="mPrev"></span></label>
+    <div class="names"><select id="mA"></select><select id="mB"></select><select id="mN"></select><button id="mDice" type="button">🎲</button></div>
+    <label for="mMsg"><span id="mMsgL"></span></label>
+    <select id="mMsg"></select>
+    <p id="mNote"></p>
     <div class="row"><button id="mSkip"></button><button id="mOk"></button></div>
   </div>
 </div>

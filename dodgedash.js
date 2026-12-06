@@ -4,16 +4,16 @@
    Der ganze Code steckt in einer abgeschlossenen Funktion: von aussen (z. B. über die
    Browser-Konsole) kommt man nicht an Spielstand, Zeit oder Punkte heran.
 
-   Online-Rekorde (für alle Spieler sichtbar):
-   SUPABASE_URL und SUPABASE_KEY eintragen – Anleitung in RELEASE.md.
-   Leer gelassen = Rekorde werden nur lokal im Browser gespeichert.
+   Online-Rekorde (für alle Spieler sichtbar): Supabase, Anleitung in RELEASE.md.
+   Spieler können KEINEN Text eintippen: Name und Nachricht werden aus festen Listen gewählt,
+   gespeichert werden nur Nummern. So kann niemand andere beleidigen.
    ===================================================================================== */
 (() => {
 'use strict';
-const SUPABASE_URL = '';   // z.B. 'https://abcdefgh.supabase.co'
-const SUPABASE_KEY = '';   // der "anon public" Key
-
-const MAX_NAME = 16, MAX_MSG = 40;
+const SUPABASE_URL = 'https://karfuoxrkfcnvacvsauy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_hPVa1h7ZK86uINTQ3gN7XA_9Vc0yO4X';   // öffentlicher Schlüssel (darf im Spiel stehen)
+const POKI_BOARD = false;   // erst auf true, wenn Poki die Adresse oben freigegeben hat (Settings -> CSP)
+const PRIVACY_URL = 'https://nuxus-lab.github.io/dodge-dash/privacy.html';
 const VW = 1600, VH = 900;          // virtuelle Bildschirmgröße (wird auf das Fenster skaliert)
 const FW = 1000, FH = 640;          // logische Spielfeldgröße
 const FONT = '"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif';
@@ -143,7 +143,7 @@ function loadScript(src) {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 }
 const Platform = {
-  name: window.MD_PLATFORM || 'none', sdk: null,
+  name: window.MD_PLATFORM || 'none', sdk: null, noChat: false,
   async init() {
     try {
       if (this.name === 'crazygames') {
@@ -152,8 +152,9 @@ const Platform = {
         await this.sdk.init();
         try { this.sdk.game.loadingStart(); } catch (e) { }
         try {   // CrazyGames-Einstellung 'Ton aus' hat Vorrang vor dem Ton-Knopf im Spiel
-          Sfx.platMute = !!(this.sdk.game.settings && this.sdk.game.settings.muteAudio);
-          this.sdk.game.addSettingsChangeListener(st => { Sfx.platMute = !!(st && st.muteAudio); });
+          const st0 = this.sdk.game.settings || {};
+          Sfx.platMute = !!st0.muteAudio; this.noChat = !!st0.disableChat;
+          this.sdk.game.addSettingsChangeListener(st => { Sfx.platMute = !!(st && st.muteAudio); this.noChat = !!(st && st.disableChat); });
         } catch (e) { }
       } else if (this.name === 'poki') {
         await loadScript('https://game-cdn.poki.com/scripts/v2/poki-sdk.js');
@@ -182,28 +183,34 @@ const Platform = {
 };
 
 // ------------------------------------------------------------------ Bestenliste (Supabase oder lokal)
-const BAD = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'fag', 'whore', 'slut', 'dick', 'pussy', 'asshole', 'bastard', 'hitler', 'nazi', 'rape',
-  'porn', 'cock', 'retard', 'kys', 'arsch', 'fotze', 'hure', 'wichs', 'schlampe', 'fick', 'hurensohn', 'missgeburt', 'spast', 'schwuchtel', 'neger',
-  'kanake', 'penis', 'vagina', 'titten', 'nutte', 'heil', 'sieg heil', 'jude', 'kz'];
-function textProblem(s) {
-  const raw = s.toLowerCase();
-  if (/(https?:|www\.|\.(com|de|net|org|io|gg|ly|tv|xyz|ru|ch|at|me|co)\b|@)/.test(raw)) return L('Bitte keine Links oder Adressen.', 'No links or addresses, please.');
-  const norm = raw.replace(/0/g, 'o').replace(/1|!/g, 'i').replace(/3/g, 'e').replace(/4|@/g, 'a').replace(/5|\$/g, 's').replace(/7/g, 't');
-  const squeezed = norm.replace(/[^a-zäöüß ]/g, '');
-  const nospace = squeezed.replace(/ /g, '');
-  for (const w of BAD) {
-    if (w.length <= 3) { if (new RegExp('(^| )' + w + '( |$)').test(squeezed)) return L('Bitte ohne Beleidigungen.', 'Please keep it friendly.'); }
-    else if (nospace.includes(w.replace(/ /g, ''))) return L('Bitte ohne Beleidigungen.', 'Please keep it friendly.');
-  }
-  return null;
-}
-const cleanText = (s, max) => s.replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+// Namen und Nachrichten nur aus diesen Listen (Deutsch, Englisch). Der Server speichert nur die Nummern
+// und lässt nur gültige Nummern zu. Neue Wörter nur hinten anhängen und supabase-setup.sql anpassen.
+const NAME_A = [['Flinker', 'Swift'], ['Schneller', 'Speedy'], ['Mutiger', 'Brave'], ['Cooler', 'Cool'], ['Schlauer', 'Clever'], ['Goldener', 'Golden'],
+  ['Blauer', 'Blue'], ['Roter', 'Red'], ['Grüner', 'Green'], ['Lila', 'Purple'], ['Glücklicher', 'Lucky'], ['Fröhlicher', 'Happy'], ['Ruhiger', 'Calm'],
+  ['Starker', 'Strong'], ['Kleiner', 'Tiny'], ['Großer', 'Mighty'], ['Funkelnder', 'Sparkly'], ['Elektrischer', 'Electric'], ['Kosmischer', 'Cosmic'],
+  ['Eisiger', 'Frosty'], ['Feuriger', 'Fiery'], ['Leiser', 'Silent'], ['Tapferer', 'Bold'], ['Wacher', 'Alert'], ['Lässiger', 'Chill'], ['Turbo', 'Turbo'],
+  ['Super', 'Super'], ['Mega', 'Mega'], ['Pixel', 'Pixel'], ['Geheimer', 'Secret'], ['Wirbelnder', 'Spinning'], ['Neon', 'Neon']];
+const NAME_B = [['Fuchs', 'Fox'], ['Tiger', 'Tiger'], ['Panda', 'Panda'], ['Adler', 'Eagle'], ['Hai', 'Shark'], ['Blitz', 'Bolt'], ['Komet', 'Comet'],
+  ['Drache', 'Dragon'], ['Pinguin', 'Penguin'], ['Falke', 'Falcon'], ['Wolf', 'Wolf'], ['Bär', 'Bear'], ['Löwe', 'Lion'], ['Delfin', 'Dolphin'],
+  ['Ninja', 'Ninja'], ['Roboter', 'Robot'], ['Pirat', 'Pirate'], ['Ritter', 'Knight'], ['Zauberer', 'Wizard'], ['Astronaut', 'Astronaut'],
+  ['Elefant', 'Elephant'], ['Hase', 'Rabbit'], ['Igel', 'Hedgehog'], ['Otter', 'Otter'], ['Luchs', 'Lynx'], ['Gepard', 'Cheetah'],
+  ['Kolibri', 'Hummingbird'], ['Papagei', 'Parrot'], ['Frosch', 'Frog'], ['Biber', 'Beaver'], ['Koala', 'Koala'], ['Yeti', 'Yeti']];
+const MSGS = [['– keine –', '– none –'], ['Fang mich doch! 😎', 'Catch me if you can! 😎'], ['GG 👏', 'GG 👏'], ['Schlag das! 🔥', 'Beat this! 🔥'],
+  ['Hallo zusammen! 👋', 'Hi everyone! 👋'], ['Viel Glück! 🍀', 'Good luck! 🍀'], ['Neuer Rekord! 🏆', 'New record! 🏆'], ['Das war knapp 😅', 'That was close 😅'],
+  ['Ich komme wieder 💪', "I'll be back 💪"], ['Reine Glückssache 🎲', 'Pure luck 🎲'], ['Mein bester Lauf ⭐', 'My best run ever ⭐'],
+  ['Wer schafft mehr? 🤔', 'Who can beat it? 🤔'], ['Blitzschnell ⚡', 'Lightning fast ⚡'], ['Volle Konzentration 🧘', 'Full focus 🧘'],
+  ['Danke fürs Spielen! ❤️', 'Thanks for playing! ❤️'], ['Nur noch eine Runde 🔁', 'Just one more round 🔁'], ['Hab Spaß! 😄', 'Have fun! 😄'],
+  ['Auf zu den Sternen 🚀', 'To the stars 🚀'], ['Ich übe noch 🙈', 'Still practicing 🙈'], ['Respekt an alle! 🤝', 'Respect to all! 🤝'], ['Zu einfach 😏', 'Too easy 😏']];
+const isIdx = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+// Anzeige: alte Einträge mit frei getipptem Text (nur lokal) werden als "Anonym" gezeigt
+const nameOf = e => isIdx(e.n1, NAME_A.length) && isIdx(e.n2, NAME_B.length) ? tr(NAME_A[e.n1]) + ' ' + tr(NAME_B[e.n2]) + (isIdx(e.nn, 100) && e.nn > 0 ? ' ' + e.nn : '') : L('Anonym', 'Anonymous');
+const msgOf = e => !Platform.noChat && isIdx(e.msg, MSGS.length) && e.msg > 0 ? tr(MSGS[e.msg]) : '';
 
 const Board = {
-  remote: !!(SUPABASE_URL && SUPABASE_KEY) && !DEV && Platform.name === 'none',   // auf Spieleseiten nie online: keine fremden Texte sichtbar
+  remote: !!(SUPABASE_URL && SUPABASE_KEY) && !DEV && (Platform.name !== 'poki' || POKI_BOARD),
   offline: false,
   cache: {},
-  headers() { return { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }; },
+  headers() { const h = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }; if (SUPABASE_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPABASE_KEY; return h; },
   better(g, a, b) { return g.lowerBetter ? a < b : a > b; },
   sortList(g, list) { list.sort((a, b) => (g.lowerBetter ? a.score - b.score : b.score - a.score) || (a.created_at < b.created_at ? -1 : 1)); return list; },
   localList(g) { return Store.get('board_' + g.id, []); },
@@ -217,7 +224,7 @@ const Board = {
     if (this.remote) {
       try {
         const ord = g.lowerBetter ? 'asc' : 'desc';
-        const base = SUPABASE_URL + '/rest/v1/scores?select=name,message,score,day,created_at&game=eq.' + g.id + '&order=score.' + ord + ',created_at.asc&limit=5';
+        const base = SUPABASE_URL + '/rest/v1/scores?select=n1,n2,nn,msg,score,day,created_at&game=eq.' + g.id + '&order=score.' + ord + ',created_at.asc&limit=5';
         const get = url => fetch(url, { headers: this.headers() }).then(x => { if (!x.ok) throw new Error(x.status); return x.json(); });
         const [d, a] = await Promise.all([get(base + '&day=eq.' + day), get(base)]);
         r = { day: d, all: a };
@@ -237,8 +244,9 @@ const Board = {
   // Beim Start einer gewerteten Runde holt das Spiel beim Server eine Lauf-Nummer.
   // Der Server merkt sich die Startzeit und prüft beim Eintragen, ob die Punkte dazu passen.
   begin(g) { g.runP = this.remote ? this.rpc('start_run', { p_game: g.id }).catch(() => null) : null; },
-  async submit(g, score, name, message, runP) {
-    const row = { game: g.id, score: Math.round(score * 1000) / 1000, name, message, day: utcDay() };
+  async submit(g, score, who, msg, runP) {   // who = { n1, n2, nn } oder null (= anonym), msg = Nummer aus MSGS
+    const ok = who && isIdx(who.n1, NAME_A.length) && isIdx(who.n2, NAME_B.length);
+    const row = { game: g.id, score: Math.round(score * 1000) / 1000, n1: ok ? who.n1 : null, n2: ok ? who.n2 : null, nn: ok && isIdx(who.nn, 100) ? who.nn : 0, msg: isIdx(msg, MSGS.length) ? msg : 0, day: utcDay() };
     const list = this.localList(g);
     list.push(Object.assign({ created_at: new Date().toISOString() }, row));
     this.sortList(g, list);
@@ -247,7 +255,7 @@ const Board = {
     if (this.remote) {
       try {
         const run = runP ? await runP : null;
-        if (run) await this.rpc('submit_score', { p_run: run, p_score: row.score, p_name: row.name, p_message: row.message });
+        if (run) await this.rpc('submit_score', { p_run: run, p_score: row.score, p_n1: row.n1, p_n2: row.n2, p_nn: row.nn, p_msg: row.msg });
       } catch (e) { if (!e.status) this.offline = true; }   // Fehler vom Server = Eintrag abgelehnt
     }
     return this.fetch(g);
@@ -1601,10 +1609,22 @@ class Demo {
   }
 }
 
-// ================================================================== Eintrag-Fenster (Name + Nachricht)
+// ================================================================== Eintrag-Fenster (Name + Nachricht aus festen Listen)
 const Modal = {
   el: document.getElementById('modal'), open: false, cb: null,
   $(id) { return document.getElementById(id); },
+  fill(id, items, sel) {
+    const el = this.$(id); el.innerHTML = '';
+    items.forEach((t, i) => { const o = document.createElement('option'); o.value = i; o.textContent = t; el.appendChild(o); });
+    el.value = sel;
+  },
+  pick() { return { n1: +this.$('mA').value, n2: +this.$('mB').value, nn: +this.$('mN').value }; },
+  preview() { this.$('mPrev').textContent = nameOf(this.pick()); },
+  roll() {
+    const r = n => Math.floor(Math.random() * n);
+    this.$('mA').value = r(NAME_A.length); this.$('mB').value = r(NAME_B.length); this.$('mN').value = 1 + r(99);
+    this.preview();
+  },
   show(g, kind, cb) {
     this.cb = cb; this.open = true;
     const ac = rgba(g.accent);
@@ -1614,46 +1634,42 @@ const Modal = {
     badge.style.background = kind === 'all' ? 'linear-gradient(90deg,#4f8cff,#b36bff)' : ac;
     this.$('mScore').textContent = g.fmt(g.score);
     this.$('mScore').style.color = ac;
-    this.$('mSub').textContent = g.name + ' · Impossible · ' + (Board.remote ? L('Alle Spieler sehen deinen Eintrag. Beleidigungen und Rassismus sind verboten und werden gelöscht.', 'Every player will see your entry. Insults and racism are not allowed and will be deleted.') : L('Wird nur auf diesem Gerät gespeichert.', 'Saved on this device only.'));
+    this.$('mSub').textContent = g.name + ' · Impossible · ' + (Board.remote ? L('Alle Spieler sehen deinen Eintrag.', 'Every player will see your entry.') : L('Wird auf diesem Gerät gespeichert.', 'Saved on this device.'));
     this.$('mNameL').textContent = L('DEIN NAME', 'YOUR NAME');
-    this.$('mMsgL').textContent = L('KURZE NACHRICHT (OPTIONAL)', 'SHORT MESSAGE (OPTIONAL)');
+    this.$('mMsgL').textContent = L('NACHRICHT', 'MESSAGE');
+    this.$('mNote').textContent = L('Name und Nachricht stammen aus festen Listen, damit niemand beleidigt werden kann.', 'Names and messages come from fixed lists so nobody can be insulted.');
     this.$('mOk').textContent = L('Eintragen', 'Submit');
-    this.$('mSkip').textContent = L('Überspringen', 'Skip');
-    const n = this.$('mName'), m = this.$('mMsg');
-    n.maxLength = MAX_NAME; m.maxLength = MAX_MSG;
-    n.placeholder = L('Name', 'Name'); m.placeholder = L('z.B. Fang mich doch!', 'e.g. Catch me if you can!');
-    n.value = Store.get('name', ''); m.value = '';
-    this.$('mErr').textContent = '';
-    this.count();
+    this.$('mSkip').textContent = L('Anonym eintragen', 'Stay anonymous');
+    this.$('mDice').title = L('Zufälliger Name', 'Random name');
+    const saved = Store.get('nameIds', null);
+    this.fill('mA', NAME_A.map(tr), 0); this.fill('mB', NAME_B.map(tr), 0);
+    this.fill('mN', ['–'].concat(Array.from({ length: 99 }, (_, i) => String(i + 1))), 0);
+    this.fill('mMsg', MSGS.map(tr), Store.get('msgId', 1));
+    if (saved && isIdx(saved.n1, NAME_A.length) && isIdx(saved.n2, NAME_B.length)) { this.$('mA').value = saved.n1; this.$('mB').value = saved.n2; this.$('mN').value = isIdx(saved.nn, 100) ? saved.nn : 0; this.preview(); }
+    else this.roll();
     this.el.classList.add('show');
-    setTimeout(() => n.focus(), 50);
-  },
-  count() {
-    this.$('mNameC').textContent = this.$('mName').value.length + ' / ' + MAX_NAME;
-    this.$('mMsgC').textContent = this.$('mMsg').value.length + ' / ' + MAX_MSG;
+    setTimeout(() => this.$('mOk').focus(), 50);
   },
   submit() {
-    const name = cleanText(this.$('mName').value, MAX_NAME), msg = cleanText(this.$('mMsg').value, MAX_MSG);
-    if (!name) { this.$('mErr').textContent = L('Bitte gib einen Namen ein.', 'Please enter a name.'); return; }
-    const prob = textProblem(name) || textProblem(msg);
-    if (prob) { this.$('mErr').textContent = prob; return; }
-    Store.set('name', name);
-    this.close(name, msg);
+    const who = this.pick(), msg = +this.$('mMsg').value;
+    Store.set('nameIds', who); Store.set('msgId', msg);
+    this.close(who, msg);
   },
-  close(name, msg) {
+  close(who, msg) {
     this.el.classList.remove('show'); this.open = false;
     const cb = this.cb; this.cb = null;
-    if (cb) cb(name, msg);
+    if (cb) cb(who, msg);
     cv.focus();
   },
   init() {
     this.$('mOk').onclick = () => this.submit();
-    this.$('mSkip').onclick = () => this.close(null, '');
-    this.$('mName').oninput = this.$('mMsg').oninput = () => this.count();
+    this.$('mSkip').onclick = () => this.close(null, 0);
+    this.$('mDice').onclick = () => this.roll();
+    this.$('mA').onchange = this.$('mB').onchange = this.$('mN').onchange = () => this.preview();
     this.el.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Enter') { e.preventDefault(); this.submit(); }
-      if (e.key === 'Escape') { e.preventDefault(); this.close(null, ''); }
+      if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); this.submit(); }
+      if (e.key === 'Escape') { e.preventDefault(); this.close(null, 0); }
     });
   }
 };
@@ -1858,15 +1874,15 @@ const App = {
     const day = b.day[0], all = b.all[0];
     const isAll = !all || Board.better(g, score, all.score);
     const isDay = isAll || !day || Board.better(g, score, day.score);
-    const anon = L('Anonym', 'Anonymous');
+    const who = Store.get('nameIds', null);
     if (isDay) {
       g.record = isAll ? 'all' : 'day';
       Sfx.record(); Platform.happy(); this.shake(6);
       setTimeout(() => {
-        if (this.cur !== g || g.state !== 'over') { Board.submit(g, score, Store.get('name', '') || anon, '', runP); return; }
-        Modal.show(g, g.record, (name, msg) => Board.submit(g, score, name || Store.get('name', '') || anon, msg || '', runP));
+        if (this.cur !== g || g.state !== 'over') { Board.submit(g, score, who, 0, runP); return; }
+        Modal.show(g, g.record, (w, msg) => Board.submit(g, score, w, msg, runP));
       }, 900);
-    } else Board.submit(g, score, Store.get('name', '') || anon, '', runP);
+    } else Board.submit(g, score, who, 0, runP);
   },
 
   // ---------------------------------------------------------------- Schleife
@@ -2006,8 +2022,8 @@ const App = {
         if (!e) { text('–', 14, 2, 'rgb(90,95,110)', x + cw - 24, yy, 2); return; }
         const sc = g.fmt(e.score), sw = textW(sc, 14, 2);
         text(sc, 14, 2, rgba(g.accent), x + cw - 24, yy, 2);
-        let nm = e.name; while (nm.length > 1 && textW(nm, 12.5, 0) > cw - 120 - sw) nm = nm.slice(0, -1);
-        text(nm + (nm !== e.name ? '…' : ''), 12.5, 0, 'rgb(200,203,212)', x + cw - 32 - sw, yy, 2);
+        const full = nameOf(e); let nm = full; while (nm.length > 1 && textW(nm, 12.5, 0) > cw - 120 - sw) nm = nm.slice(0, -1);
+        text(nm + (nm !== full ? '…' : ''), 12.5, 0, 'rgb(200,203,212)', x + cw - 32 - sw, yy, 2);
       };
       row(b && b.day[0], by + 9); row(b && b.all[0], by + 39);
       this.hot(x, y0, cw, ch, () => this.open(g));
@@ -2035,6 +2051,11 @@ const App = {
     }
     const runs = Store.get('stat.runs', 0), mins = Math.round(Store.get('stat.time', 0) / 60);
     text(L('Gespielt: ', 'Played: ') + runs + L(' Runden', ' rounds') + '   ·   ' + mins + ' min' + (this.touch ? '' : '   ·   ' + (this.ownFs() ? L('M = Sound   F = Vollbild', 'M = sound   F = fullscreen') : L('M = Sound   P = Pause', 'M = sound   P = pause'))), 13, 0, 'rgb(85,90,104)', VW / 2, VH - 26, 1);
+    if (Board.remote && Platform.name !== 'crazygames') {
+      const ps = L('Datenschutz', 'Privacy'), pw = textW(ps, 13, 1), hov = this.anim('priv', this.inRect(this.mv, { x: VW - 40 - pw, y: VH - 42, w: pw + 16, h: 32 }), 16);
+      text(ps, 13, 1, rgba([110 + 80 * hov, 116 + 80 * hov, 132 + 80 * hov]), VW - 32, VH - 26, 2);
+      this.hot(VW - 40 - pw, VH - 42, pw + 16, 32, () => { try { window.open(PRIVACY_URL, '_blank', 'noopener'); } catch (e) { } });
+    }
   },
 
   drawGame() {
@@ -2085,6 +2106,10 @@ const App = {
     if (g.lock && this.touch) { text(L('Finger nach links/rechts = drehen, hoch/runter = kippen', 'Drag left/right to roll, up/down to tilt'), c ? 19 : 15, 1, 'rgb(90,90,96)', FW / 2, FH / 2 + (c ? 204 : 168), 1); text(L('Mit zweitem Finger tippen = Plattform gerade stellen', 'Tap with a second finger to level the platform'), c ? 17 : 13, 0, 'rgb(130,130,138)', FW / 2, FH / 2 + (c ? 234 : 192), 1); }
     else if (g.lock) { text(L('Maus nach links/rechts = drehen, vor/zurück = kippen', 'Move the mouse left/right to roll, forward/back to tilt'), 15, 1, 'rgb(90,90,96)', FW / 2, FH / 2 + 168, 1); text(L('Rechtsklick = Plattform gerade stellen  ·  Pfeiltasten/WASD gehen auch', 'Right-click = level the platform  ·  arrow keys/WASD work too'), 13, 0, 'rgb(130,130,138)', FW / 2, FH / 2 + 192, 1); }
     if (g.ranked) text(L('Tages-Challenge: Heute spielen alle denselben Ablauf', 'Daily challenge: everyone plays the same run today'), c ? 18 : 15, 1, rgba(g.accent, 0.9), FW / 2, FH / 2 + (c ? 98 : 62), 1);
+    if (c && g.ranked) {   // Handy: keine Seitenleiste, also Rekorde hier zeigen
+      const b = Board.get(g), line = (lbl, e) => lbl + ": " + (e ? g.fmt(e.score) + " · " + nameOf(e) : "–");
+      if (b) text("🏆 " + line(L("Heute", "Today"), b.day[0]) + "      " + line("All-Time", b.all[0]), 18, 1, "rgb(100,100,108)", FW / 2, FH - 34, 1);
+    }
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 4);
     text(this.touch ? L('Tippe ins Feld, um zu starten', 'Tap the field to start') : L('Klicke ins Feld, um zu starten', 'Click the field to start'), c ? 26 : 21, 1, `rgba(40,40,46,${0.45 + 0.5 * pulse})`, FW / 2, FH / 2 + (c ? 150 : 122), 1);
   },
@@ -2177,9 +2202,10 @@ const App = {
     if (extra) text(extra, 11, 0, 'rgb(124,130,146)', x + w, y, 2);
     if (!e) { wrap(L('Noch kein Eintrag – hol ihn dir!', 'No entry yet – claim it!'), 13.5, 0, 'rgb(150,155,168)', x, y + 18, w, 18, 2); return 64; }
     text(g.fmt(e.score), 30, 2, rgba(g.accent), x - 1, y + 34, 0);
-    text(e.name, 15, 1, '#fff', x, y + 62, 0);
+    text(nameOf(e), 15, 1, '#fff', x, y + 62, 0);
     let h = 76;
-    if (e.message) h += wrap('„' + e.message + '“', 13, 0, 'rgb(170,174,186)', x, y + 74, w, 17, 3) + 2;
+    const msg = msgOf(e);
+    if (msg) h += wrap('„' + msg + '“', 13, 0, 'rgb(170,174,186)', x, y + 74, w, 17, 3) + 2;
     return h;
   },
 
@@ -2200,7 +2226,7 @@ const App = {
           text((i + 1) + '.', 13, 2, i === 0 ? rgba(g.accent) : 'rgb(124,130,146)', x, y, 0);
           if (e) {
             const sc = g.fmt(e.score), sw = textW(sc, 13, 2);
-            let nm = e.name; while (nm.length > 1 && textW(nm, 13, 0) > w - 40 - sw) nm = nm.slice(0, -1);
+            let nm = nameOf(e); while (nm.length > 1 && textW(nm, 13, 0) > w - 40 - sw) nm = nm.slice(0, -1);
             text(nm, 13, 0, 'rgb(220,223,230)', x + 24, y, 0);
             text(sc, 13, 2, 'rgb(232,234,240)', x + w, y, 2);
           } else text('–', 13, 0, 'rgb(80,85,98)', x + 24, y, 0);
@@ -2284,7 +2310,7 @@ const App = {
 // ------------------------------------------------------------------ Start
 // Entwickler-Zugang nur mit ?dev in der Adresse (dann wird nichts online gespeichert)
 if (DEV) window.DD = { App, Demo, Waves, Reflex, Tracker, Collect, Tilt, cv, ctx, FW, FH, circle, text, textW, font, rgba, fillRR, rrPath, tr,
-  Sfx, setLang: l => { LANG = l; }, setDemo: v => { DEMO = v; } };
+  Sfx, Board, Modal, setLang: l => { LANG = l; }, setDemo: v => { DEMO = v; } };
 
 (async function main() {
   const m = /cover=(\d+)x(\d+)/.exec(location.search);
